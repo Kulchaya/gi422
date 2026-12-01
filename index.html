@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GI422 ตรวจสอบคะแนน</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Kanit:wght@400;500;600;700&family=Poppins:wght@600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --red: #ff1a1a;
+    --red-dark: #d90000;
+    --ink: #0b0a1f;
+    --card: #ffffff;
+    --text: #1c1a2e;
+    --muted: #6b6880;
+    --ok: #1f9d55;
+    --warn-bg: #fff4e5;
+    --warn: #b45309;
+    --bad-bg: #ffecec;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    font-family: 'Kanit', sans-serif;
+    color: #fff;
+    background-color: var(--ink);
+    background-image:
+      radial-gradient(ellipse at 18% 30%, rgba(120, 40, 200, .55), transparent 55%),
+      radial-gradient(ellipse at 85% 20%, rgba(150, 30, 160, .45), transparent 50%),
+      radial-gradient(ellipse at 70% 90%, rgba(60, 30, 160, .55), transparent 55%),
+      radial-gradient(ellipse at 10% 95%, rgba(30, 40, 130, .6), transparent 50%),
+      linear-gradient(160deg, #15123a 0%, #1d0f3d 50%, #0d0b26 100%);
+    background-attachment: fixed;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  /* soft grain */
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .18;
+    background-image: radial-gradient(rgba(255,255,255,.35) 1px, transparent 1px);
+    background-size: 3px 3px;
+  }
+  main {
+    position: relative;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 48px 16px 72px;
+  }
+  .kicker {
+    display: flex; align-items: center; gap: 18px;
+    font-family: 'Poppins', sans-serif; font-weight: 600;
+    font-size: clamp(11px, 1.6vw, 22px); letter-spacing: .02em;
+    text-transform: uppercase;
+  }
+  .kicker::before, .kicker::after {
+    content: ""; width: clamp(24px, 5vw, 88px); height: 4px; background: var(--red); border-radius: 2px;
+  }
+  .code {
+    font-family: 'Archivo Black', sans-serif; color: var(--red);
+    font-size: clamp(44px, 7vw, 92px); line-height: 1; margin: 22px 0 10px;
+  }
+  .title {
+    font-family: 'Archivo Black', sans-serif; text-transform: uppercase;
+    line-height: .98; margin: 0;
+    font-size: clamp(40px, 10.5vw, 150px);
+  }
+  .title span { display: block; }
+  .title .red { color: var(--red); }
+  form {
+    width: 100%; max-width: 600px; margin-top: clamp(36px, 7vw, 96px);
+    display: flex; flex-direction: column; align-items: center; gap: 22px;
+  }
+  input {
+    width: 100%; height: clamp(60px, 8vw, 94px); border: 0; border-radius: 999px;
+    background: #fff; color: var(--text); text-align: center;
+    font-family: 'Kanit', sans-serif; font-size: clamp(20px, 2.6vw, 30px); letter-spacing: .08em;
+    outline: none; box-shadow: 0 10px 30px rgba(0,0,0,.35);
+  }
+  input::placeholder { color: #a7a4b8; letter-spacing: 0; font-size: .8em; }
+  input:focus { box-shadow: 0 0 0 4px rgba(255, 26, 26, .55), 0 10px 30px rgba(0,0,0,.35); }
+  button.primary {
+    width: min(400px, 78%); height: clamp(52px, 5.6vw, 64px); border: 0; border-radius: 999px;
+    background: var(--red); color: #fff; cursor: pointer;
+    font-family: 'Kanit', sans-serif; font-weight: 600; font-size: clamp(20px, 2.4vw, 28px);
+    box-shadow: 0 10px 26px rgba(255, 0, 0, .35); transition: transform .1s, background .15s;
+  }
+  button.primary:hover { background: var(--red-dark); }
+  button.primary:active { transform: scale(.98); }
+  button.primary:disabled { opacity: .7; cursor: wait; }
+  .hint { font-size: 14px; color: rgba(255,255,255,.7); margin: -6px 0 0; }
+  .brand {
+    position: absolute; right: 22px; bottom: 16px; text-align: right;
+    font-family: 'Poppins', sans-serif; font-weight: 600; line-height: 1; font-size: 15px; opacity: .9;
+  }
+  .brand small { display: block; font-size: 9px; font-weight: 600; opacity: .8; margin-top: 3px; }
+
+  /* ---------- popup ---------- */
+  .overlay {
+    position: fixed; inset: 0; background: rgba(5, 4, 20, .72); backdrop-filter: blur(4px);
+    display: none; align-items: center; justify-content: center; padding: 16px; z-index: 10;
+  }
+  .overlay.show { display: flex; animation: fade .18s ease-out; }
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+  .modal {
+    width: 100%; max-width: 480px; max-height: calc(100vh - 32px); overflow: auto;
+    background: var(--card); color: var(--text); border-radius: 22px; text-align: left;
+    box-shadow: 0 24px 60px rgba(0,0,0,.5); animation: pop .2s ease-out;
+  }
+  @keyframes pop { from { transform: translateY(12px) scale(.98); } to { transform: none; } }
+  .modal-head {
+    background: linear-gradient(135deg, #2a1660, #120d33); color: #fff;
+    padding: 22px 24px 20px; border-bottom: 4px solid var(--red); position: relative;
+  }
+  .modal-head .sid { font-size: 14px; opacity: .8; letter-spacing: .04em; }
+  .modal-head .name { font-size: 22px; font-weight: 600; margin: 2px 0 6px; }
+  .pill { display: inline-block; background: var(--red); color: #fff; border-radius: 999px; padding: 2px 12px; font-size: 13px; font-weight: 500; }
+  .close {
+    position: absolute; top: 12px; right: 12px; width: 36px; height: 36px; border-radius: 50%;
+    border: 0; background: rgba(255,255,255,.12); color: #fff; font-size: 22px; line-height: 1; cursor: pointer;
+  }
+  .close:hover { background: rgba(255,255,255,.25); }
+  .modal-body { padding: 20px 24px 24px; display: grid; gap: 14px; }
+  .score {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+    background: #f5f3fb; border-radius: 16px; padding: 14px 18px;
+  }
+  .score .label { font-size: 15px; color: var(--muted); }
+  .score .value { font-family: 'Archivo Black', sans-serif; font-size: 40px; color: var(--red); line-height: 1; }
+  .score .value.w { color: var(--text); }
+  .block h3 { margin: 0 0 8px; font-size: 16px; font-weight: 600; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { background: var(--bad-bg); color: #c00; border-radius: 8px; padding: 3px 10px; font-weight: 500; font-size: 14px; }
+  .good { color: var(--ok); font-weight: 500; }
+  .notice {
+    background: var(--warn-bg); color: var(--warn); border-left: 4px solid #f59e0b;
+    border-radius: 10px; padding: 10px 14px; font-size: 14.5px; line-height: 1.5;
+  }
+  .error { text-align: center; padding: 30px 24px; }
+  .error .icon { font-size: 40px; }
+  .error p { margin: 8px 0 18px; font-size: 17px; }
+  .btn-ghost {
+    border: 0; border-radius: 999px; background: var(--red); color: #fff; padding: 10px 26px;
+    font-family: 'Kanit', sans-serif; font-size: 16px; font-weight: 500; cursor: pointer;
+  }
+  .spinner { width: 22px; height: 22px; border: 3px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%; display: inline-block; vertical-align: middle; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (max-width: 480px) {
+    .brand { right: 16px; font-size: 13px; }
+    .modal-head .name { font-size: 19px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <div class="kicker">Special Topics in Games and Interactive Media II</div>
+  <div class="code">GI422</div>
+  <h1 class="title"><span>Technical Art</span><span class="red">For Game</span></h1>
+
+  <form id="f" autocomplete="off">
+    <input id="sid" inputmode="numeric" maxlength="14" placeholder="กรอกรหัสนักศึกษา เช่น 1650705260" aria-label="รหัสนักศึกษา">
+    <button class="primary" id="go" type="submit">ตรวจสอบคะแนน</button>
+    <p class="hint">กรอกรหัสนักศึกษา 10 หลัก ไม่ต้องมีเครื่องหมาย -</p>
+  </form>
+
+  <div class="brand">BANGKOK<br>UNIVERSITY<small>THE CREATIVE UNIVERSITY</small></div>
+</main>
+
+<div class="overlay" id="ov" role="dialog" aria-modal="true">
+  <div class="modal" id="modal"></div>
+</div>
+
+<script>
+  var f = document.getElementById('f');
+  var input = document.getElementById('sid');
+  var btn = document.getElementById('go');
+  var ov = document.getElementById('ov');
+  var modal = document.getElementById('modal');
+
+  input.addEventListener('input', function () {
+    input.value = input.value.replace(/\D/g, '').slice(0, 10);
+  });
+
+  f.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var id = input.value.replace(/\D/g, '');
+    if (id.length !== 10) { showError('กรุณากรอกรหัสนักศึกษา 10 หลัก'); return; }
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span>';
+    callLookup(id, function (res) {
+      btn.disabled = false;
+      btn.textContent = 'ตรวจสอบคะแนน';
+      if (res.error) showError(res.error); else showResult(res);
+    });
+  });
+
+  var API_URL = 'https://script.google.com/macros/s/AKfycbws9qFguObHrRasNWx4ZPDxwkQwnvT1LelEDNTnBLeq2F-RBzevVvBO45mHc4vHWz20PQ/exec';
+
+  function callLookup(id, cb) {
+    fetch(API_URL + '?id=' + encodeURIComponent(id), { credentials: 'omit', cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(cb)
+      .catch(function () { cb({ error: 'เชื่อมต่อระบบไม่ได้ กรุณาลองใหม่อีกครั้ง' }); });
+  }
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function chips(list) {
+    return '<div class="chips">' + list.map(function (x) { return '<span class="chip">' + esc(x) + '</span>'; }).join('') + '</div>';
+  }
+
+  function showResult(r) {
+    var head =
+      '<div class="modal-head">' +
+        '<button class="close" aria-label="ปิด" onclick="closeModal()">&times;</button>' +
+        '<div class="sid">รหัสนักศึกษา ' + esc(r.id) + '</div>' +
+        '<div class="name">' + esc(r.name) + '</div>' +
+        '<span class="pill">Section ' + esc(r.section) + '</span>' +
+      '</div>';
+    var body;
+    if (r.withdrawn) {
+      body =
+        '<div class="score"><span class="label">Summary 50%</span><span class="value w">W</span></div>' +
+        '<div class="notice">นักศึกษามีสถานะ W (ถอนรายวิชา)</div>';
+    } else {
+      var abs = r.absent || [], miss = r.missing || [];
+      body =
+        '<div class="score"><span class="label">Summary 50%</span><span class="value">' + esc(r.score) + '</span></div>' +
+        '<div class="block"><h3>การเข้าเรียน (W1–W13)</h3>' +
+          (abs.length
+            ? '<div style="margin-bottom:8px">ขาดเรียน <b>' + abs.length + '</b> ครั้ง ได้แก่สัปดาห์</div>' + chips(abs)
+            : '<div class="good">✓ ไม่มีการขาดเรียน</div>') +
+        '</div>' +
+        (abs.length > (r.limit || 3)
+          ? '<div class="notice">ขาดเรียนเกิน ' + (r.limit || 3) + ' ครั้ง กรุณายื่นหลักฐานกับอาจารย์ผู้สอน เพื่อทำการตรวจสอบการเข้าชั้นเรียน</div>'
+          : '') +
+        '<div class="block"><h3>Assignment</h3>' +
+          (miss.length
+            ? '<div style="margin-bottom:8px">ขาดส่ง <b>' + miss.length + '</b> ชิ้น ได้แก่</div>' + chips(miss)
+            : '<div class="good">✓ ส่งครบทุกชิ้น</div>') +
+        '</div>';
+    }
+    modal.innerHTML = head + '<div class="modal-body">' + body + '</div>';
+    openModal();
+  }
+
+  function showError(msg) {
+    modal.innerHTML =
+      '<div class="error"><div class="icon">⚠️</div><p>' + esc(msg) + '</p>' +
+      '<button class="btn-ghost" onclick="closeModal()">ตกลง</button></div>';
+    openModal();
+  }
+  function openModal() { ov.classList.add('show'); }
+  function closeModal() { ov.classList.remove('show'); input.focus(); }
+  ov.addEventListener('click', function (e) { if (e.target === ov) closeModal(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeModal(); });
+
+</script>
+</body>
+</html>
